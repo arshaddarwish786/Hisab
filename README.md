@@ -9,5 +9,5 @@ Offline Android maths app for children, following the Cambridge pathway
 - PIN-locked parent dashboard: accuracy, time, last 7 days, weak and mastered topics
 - All data stays on the device
 
-The web app lives in `app/src/main/assets/`. Every push to `main` builds `Hisaab.apk`
+The web app lives in `app/src/main/assets/`. Every push to `main` builds `Hisab.apk`
 and publishes it under Releases → **latest**.

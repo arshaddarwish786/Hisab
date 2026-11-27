@@ -27,12 +27,12 @@ jobs:
         run: gradle --no-daemon assembleRelease
 
       - name: Rename APK
-        run: cp app/build/outputs/apk/release/app-release.apk Hisaab.apk
+        run: cp app/build/outputs/apk/release/app-release.apk Hisab.apk
 
       - uses: actions/upload-artifact@v4
         with:
           name: Hisaab
-          path: Hisaab.apk
+          path: Hisab.apk
 
       - name: Publish to Releases
         uses: softprops/action-gh-release@v2
@@ -40,7 +40,7 @@ jobs:
           tag_name: latest
           name: Hisaab — Maths Class 1–12 (latest build)
           body: |
-            Download **Hisaab.apk** below on your Android phone and open it to install.
+            Download **Hisab.apk** below on your Android phone and open it to install.
             Built from commit ${{ github.sha }}.
-          files: Hisaab.apk
+          files: Hisab.apk
           make_latest: true
