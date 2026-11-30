@@ -5,7 +5,7 @@ const STRAND_COL={'Number':'#4ea8de','Geometry & Measure':'#06d6a0','Statistics 
 const TOPICS={};for(const c in CURRICULUM)for(const t of CURRICULUM[c].topics)TOPICS[t.id]=Object.assign({cls:+c},t);
 const SESSION=10;
 
-function blank(){return {profiles:[],prog:{},days:{},pin:null,goal:20}}
+function blank(){return {profiles:[],prog:{},days:{},pin:null,goal:20,lessons:{},read:true}}
 function load(){try{return Object.assign(blank(),JSON.parse(localStorage.getItem(KEY))||{})}catch(e){return blank()}}
 let S=load();
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
@@ -29,11 +29,24 @@ function streak(pid){const d=S.days[pid]||{};let s=0,off=d[today()]?0:1;while(d[
 /* ---------- sound ---------- */
 let AC=null;function beep(ok){try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();const notes=ok?[523,659,784]:[311,247];notes.forEach((f,i)=>{const o=AC.createOscillator(),g=AC.createGain();o.type=ok?'triangle':'sine';o.frequency.value=f;g.gain.setValueAtTime(0.0001,AC.currentTime+i*0.09);g.gain.exponentialRampToValueAtTime(0.18,AC.currentTime+i*0.09+0.02);g.gain.exponentialRampToValueAtTime(0.0001,AC.currentTime+i*0.09+0.22);o.connect(g).connect(AC.destination);o.start(AC.currentTime+i*0.09);o.stop(AC.currentTime+i*0.09+0.25)})}catch(e){}}
 
+/* ---------- read aloud ---------- */
+function speakText(h){return String(h).replace(/<svg[\s\S]*?<\/svg>/g,' ').replace(/<div class="objs[^"]*">[\s\S]*?<\/div>/g,' ').replace(/<div class="nl">[\s\S]*?<\/div>/g,' ').replace(/<table[\s\S]*?<\/table>/g,' ')
+ .replace(/<span class="fr"><span>([^<]*)<\/span><span>([^<]*)<\/span><\/span>/g,' $1 over $2 ').replace(/<sup>2<\/sup>/g,' squared ').replace(/<sup>3<\/sup>/g,' cubed ').replace(/<[^>]+>/g,' ')
+ .replace(/×/g,' times ').replace(/÷/g,' divided by ').replace(/−/g,' minus ').replace(/\+/g,' plus ').replace(/=/g,' equals ').replace(/½/g,' one half ').replace(/¼/g,' one quarter ').replace(/¾/g,' three quarters ')
+ .replace(/(\d)\s*\/\s*(\d)/g,'$1 over $2').replace(/°/g,' degrees').replace(/→/g,', so ').replace(/[✓✅·]/g,' ').replace(/\s+/g,' ').trim()}
+function speak(h){const t=speakText(h);if(!t)return;try{if(window.Speaker){Speaker.speak(t);return}}catch(e){}
+ try{const ss=window.speechSynthesis;if(!ss)return;ss.cancel();const u=new SpeechSynthesisUtterance(t);u.rate=.9;u.lang='en-IN';ss.speak(u)}catch(e){}}
+function hush(){try{if(window.Speaker)Speaker.stop()}catch(e){}try{window.speechSynthesis&&speechSynthesis.cancel()}catch(e){}}
+function tick(){try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();const o=AC.createOscillator(),g=AC.createGain();o.frequency.value=880;g.gain.setValueAtTime(.12,AC.currentTime);g.gain.exponentialRampToValueAtTime(.0001,AC.currentTime+.12);o.connect(g).connect(AC.destination);o.start();o.stop(AC.currentTime+.13)}catch(e){}}
+// Tap pictures to count them: each one gets a number
+document.addEventListener('click',e=>{const s=e.target.closest('.objs span');if(!s||s.classList.contains('c'))return;const n=s.closest('.objs').querySelectorAll('span.c').length+1;s.classList.add('c','pop');s.dataset.n=n;tick();speak(String(n))});
+const lessonDone=(pid,tid)=>!!((S.lessons||{})[pid]||{})[tid];
+
 /* ---------- navigation ---------- */
 const stack=[];
-function go(fn,...a){stack.push([fn,a]);fn(...a);window.scrollTo(0,0)}
+function go(fn,...a){hush();stack.push([fn,a]);fn(...a);window.scrollTo(0,0)}
 function replace(fn,...a){stack.pop();go(fn,...a)}
-function back(){if(stack.length<=1)return false;stack.pop();const [fn,a]=stack[stack.length-1];fn(...a);window.scrollTo(0,0);return true}
+function back(){hush();if(stack.length<=1)return false;stack.pop();const [fn,a]=stack[stack.length-1];fn(...a);window.scrollTo(0,0);return true}
 window.appBack=()=>back();
 function home(){stack.length=0;go(Home)}
 function view(html){$('#app').innerHTML=html}
@@ -62,7 +75,7 @@ function EditProfile(id){const p=id?prof(id):{name:'',cls:1,av:P(AV)};let sel={c
 function Child(pid,cls){const p=prof(pid);if(!p)return home();cls=cls||p.cls;const C=CURRICULUM[cls],n=todayCount(pid),st=streak(pid),pct=Math.min(100,Math.round(n/S.goal*100));
  const groups={};for(const t of C.topics)(groups[t.s]=groups[t.s]||[]).push(t);
  const list=Object.entries(groups).map(([s,ts])=>`<h3 class="strand" style="--c:${STRAND_COL[s]||'#888'}">${s}</h3>`+ts.map(t=>{const pr=(S.prog[pid]||{})[t.id],sr=stars(pid,t.id);
-  return `<button class="topic" style="--c:${STRAND_COL[t.s]||'#888'}" onclick="go(Topic,'${pid}','${t.id}')"><span class="ti">${t.i}</span><span class="tn">${t.n}<small>${pr?`${pr.att} done · ${Math.round(acc(pr.rec)*100)}% right`:'New'}</small></span>${starStr(sr)}</button>`}).join('')).join('');
+  return `<button class="topic" style="--c:${STRAND_COL[t.s]||'#888'}" onclick="go(Topic,'${pid}','${t.id}')"><span class="ti">${t.i}</span><span class="tn">${t.n}<small>${lessonDone(pid,t.id)?'✅ Lesson done':'📖 New lesson'}${pr?` · ${pr.att} questions · ${Math.round(acc(pr.rec)*100)}% right`:''}</small></span>${starStr(sr)}</button>`}).join('')).join('');
  view(`${bar(`${p.av} ${esc(p.name)}`,{right:`<button class="icon" onclick="home()" aria-label="Home">⌂</button>`})}
  <div class="goal"><div class="ring" style="--p:${pct}"><span>${n}</span></div><div><b>${n>=S.goal?'Daily goal done! 🎉':`Today: ${n} of ${S.goal} questions`}</b><small>${st?`🔥 ${st}-day streak`:'Practise today to start a streak'}</small></div></div>
  <div class="chips scroll" id="cl">${Array.from({length:12},(_,i)=>`<button class="${i+1===cls?'on':''}" onclick="replace(Child,'${pid}',${i+1})">Class ${i+1}</button>`).join('')}</div>
@@ -70,17 +83,59 @@ function Child(pid,cls){const p=prof(pid);if(!p)return home();cls=cls||p.cls;con
  <button class="btn mix wide" onclick="go(Practice,'${pid}',null,${cls})">⚡ Daily mix — Class ${cls}</button>${list}`);
  const on=document.querySelector('#cl .on');if(on)on.scrollIntoView({inline:'center',block:'nearest'})}
 
-/* ---------- Topic (lesson + worked example) ---------- */
-function Topic(pid,tid){const t=TOPICS[tid];let ex=t.g(1);
- const exHtml=()=>`<div class="qbox small">${ex.q}</div><div class="sol">${ex.sol}</div>`;
+/* ---------- Topic hub ---------- */
+function Topic(pid,tid){const t=TOPICS[tid],done=lessonDone(pid,tid),pr=(S.prog[pid]||{})[tid];
  view(`${bar(`${t.i} ${t.n}`)}<p class="stage">Class ${t.cls} · ${t.s}</p>
- <div class="card lesson"><h2>📖 Learn</h2><p>${t.l}</p></div>
- <div class="card"><h2>✏️ Worked example</h2><div id="ex">${exHtml()}</div><button class="btn ghost" id="another">Another example</button></div>
- <button class="btn wide go" onclick="go(Practice,'${pid}','${tid}')">Start practice · ${SESSION} questions</button>`);
- $('#another').onclick=()=>{ex=t.g(R(1,2));$('#ex').innerHTML=exHtml()}}
+ <div class="card center thub"><div class="ticon">${t.i}</div><h2>${t.n}</h2>${starStr(stars(pid,tid))}
+ <p class="muted">${done?'✅ You have finished this lesson.':'Start with the lesson: Dana the owl will explain it with pictures and examples.'}${pr?`<br>${pr.att} questions practised · ${Math.round(acc(pr.rec)*100)}% right recently`:''}</p></div>
+ <button class="btn wide ${done?'ghost':'go'}" onclick="go(Lesson,'${pid}','${tid}')">📖 ${done?'Read the lesson again':'Start the lesson'}</button>
+ <button class="btn wide ${done?'go':'ghost'}" onclick="go(Practice,'${pid}','${tid}')">✏️ ${done?'Practise':'Skip to practice'} · ${SESSION} questions</button>`)}
+
+/* ---------- Lesson: learn → watch me → your turn → done ---------- */
+function steps(sol){let p=sol.split(/<br\s*\/?>/).map(x=>x.trim()).filter(Boolean);if(p.length<2)p=sol.split(/(?<=[.!;])\s+(?=\S)/).map(x=>x.trim()).filter(Boolean);return p}
+function Lesson(pid,tid){const t=TOPICS[tid],L=Math.min(2,level(pid,tid));
+ const deck=[...lessonSlides(t).map(x=>({k:'teach',...x})),{k:'ex',q:t.g(1)},{k:'ex',q:t.g(L)},{k:'try',q:t.g(1)},{k:'try',q:t.g(1)},{k:'try',q:t.g(L)},{k:'done'}];
+ let i=0;const st={};
+ const nTeach=deck.filter(d=>d.k==='teach').length;
+ function owl(label,text){return `<div class="owl"><div class="bird">🦉</div><div class="bubble"><small>${label}</small><div>${text}</div></div></div>`}
+ function draw(){hush();const d=deck[i],prog=deck.map((x,j)=>`<i class="${j<i?'ok':j===i?'cur':''}"></i>`).join('');
+  let body='',nav=true,say='';
+  if(d.k==='teach'){const n=deck.slice(0,i+1).filter(x=>x.k==='teach').length;body=owl(`Let's learn · ${n} of ${nTeach}`,d.say)+(d.show?`<div class="card show">${d.show}</div>`:'');say=d.say}
+  if(d.k==='ex'){const sp=steps(d.q.sol),r=st[i]||0,all=r>=sp.length;
+   body=owl(i===deck.findIndex(x=>x.k==='ex')?'Watch me solve one':'Here is another one',all?'That is how we do it! 🎉':'Tap <b>Show next step</b> to see how I work it out.')+`<div class="qbox">${d.q.q}</div>
+   <div class="stepsbox">${sp.slice(0,r).map((x,j)=>`<div class="step"><b>${j+1}</b><span>${x}</span></div>`).join('')}</div>
+   ${all?'':`<button class="btn wide" id="nextStep">Show next step ▸</button>`}`;say=r?sp[r-1]:'Watch me. '+d.q.q}
+  if(d.k==='try'){const s=st[i]||(st[i]={tries:0,done:false,input:''}),q=d.q,n=deck.slice(0,i+1).filter(x=>x.k==='try').length;
+   const ans=q.type==='choice'?`<div class="opts">${q.options.map(o=>`<button class="opt" data-v="${esc(o)}">${o}</button>`).join('')}</div>`:
+    `<div class="disp" id="disp">${s.input?esc(s.input):'<span class="muted">Your answer</span>'}</div><div class="pad">${['7','8','9','⌫','4','5','6','/','1','2','3','−','0','.'].map(k=>`<button data-k="${k}"${k==='⌫'?' class="del"':''}>${k}</button>`).join('')}<button class="check" data-k="ok">Check ✓</button></div>`;
+   body=owl(`Your turn · ${n} of 3`,s.msg||'Now you try! Tap 💡 if you need a little help.')+`<div class="qbox">${q.q}</div><div id="fb">${s.fb||''}</div>${s.done?'':ans+'<button class="btn ghost hintb" id="hint">💡 Help me</button>'}`;nav=s.done;say=s.done?'':q.q}
+  if(d.k==='done'){body=`<div class="card center res"><div class="big">🏆</div><h2>Lesson complete!</h2><p>Well done! You learned <b>${t.n}</b>. Now let's practise to earn stars.</p>
+   <button class="btn wide go" onclick="replace(Practice,'${pid}','${tid}')">✏️ Start practice</button><button class="btn ghost wide" onclick="back()">Back to the topic</button></div>`;nav=false;say='Lesson complete! Well done! Now let us practise to earn stars.';
+   S.lessons=S.lessons||{};(S.lessons[pid]=S.lessons[pid]||{})[tid]=1;save();confetti()}
+  view(`<header class="bar"><button class="icon" onclick="back()" aria-label="Close">✕</button><div class="dots">${prog}</div><button class="icon spk" id="spk" aria-label="Read aloud">🔊</button></header>${body}
+  ${d.k==='done'?'':`<div class="lnav"><button class="btn ghost" id="prev" ${i===0?'disabled':''}>‹ Back</button><button class="btn" id="next" ${nav?'':'disabled'}>Next ›</button></div>`}`);
+  $('#spk').onclick=()=>speak(say||speakText(document.querySelector('.bubble div')?.innerHTML||''));
+  if($('#prev'))$('#prev').onclick=()=>{if(i>0){i--;draw()}};
+  if($('#next'))$('#next').onclick=()=>{if(i<deck.length-1){i++;draw();window.scrollTo(0,0)}};
+  if($('#nextStep'))$('#nextStep').onclick=()=>{st[i]=(st[i]||0)+1;draw();const all=document.querySelectorAll('.step');if(all.length)all[all.length-1].scrollIntoView({behavior:'smooth',block:'center'})};
+  if(d.k==='try'&&!st[i].done)wireTry(d.q,st[i]);
+  if(d.k==='ex'&&(st[i]||0)>=steps(d.q.sol).length)document.querySelectorAll('.qbox .objs span').forEach((x,j)=>{x.classList.add('c');x.dataset.n=j+1});
+  if(S.read!==false&&say)setTimeout(()=>speak(say),250)}
+ function wireTry(q,s){
+  $('#hint').onclick=()=>{s.msg='💡 '+q.hint;draw()};
+  const judge=v=>{let ok;if(q.type==='choice')ok=v===q.a;else{const x=parseAns(v);if(isNaN(x)){s.msg='Type a number, like 12, 0.5 or 3/4.';return draw()}ok=Math.abs(x-q.a)<=(q.tol??1e-6)}
+   s.tries++;if(ok){beep(true);s.done=true;s.msg=`✅ ${P(PRAISE)} You got it!`;s.fb=`<div class="fb ok">${showAns(q)} is right!<div class="sol">${q.sol}</div></div>`}
+   else if(s.tries===1){beep(false);s.input='';s.msg=`Not quite — try again! 💡 ${q.hint}`}
+   else{beep(false);s.done=true;s.msg="That's okay — mistakes help us learn. Let's see how it's done.";s.fb=`<div class="fb no">The answer is <b>${showAns(q)}</b>.<div class="sol">${q.sol}</div></div>`}
+   draw()};
+  if(q.type==='choice')document.querySelectorAll('.opt').forEach(b=>b.onclick=()=>judge(b.dataset.v));
+  else document.querySelector('.pad').onclick=e=>{const b=e.target.closest('button');if(!b)return;const k=b.dataset.k;
+   if(k==='ok'){if(s.input)judge(s.input);return}if(k==='⌫')s.input=s.input.slice(0,-1);else if(s.input.length<14)s.input+=k==='−'?'-':k;
+   $('#disp').innerHTML=s.input?esc(s.input.replace(/-/g,'−')):'<span class="muted">Your answer</span>'}}
+ draw()}
 
 /* ---------- Practice ---------- */
-function pickMix(pid,cls){const ts=CURRICULUM[cls].topics;const w=ts.map(t=>{const pr=(S.prog[pid]||{})[t.id];if(!pr)return 2;const a=acc(pr.rec);return a<0.6?4:a<0.85?2:1});let r=Math.random()*w.reduce((a,b)=>a+b,0);for(let i=0;i<ts.length;i++){r-=w[i];if(r<=0)return ts[i]}return ts[ts.length-1]}
+function pickMix(pid,cls){const ts=CURRICULUM[cls].topics;const w=ts.map(t=>{const pr=(S.prog[pid]||{})[t.id];if(!pr)return 2;const a=acc(pr.rec);return a<0.6?4:a<0.85?2:1});let r=Math.random()*w.reduce((a,b)=>a+b,0);for(let i=0;i<ts.length;i++){r-=w[i];if(r<=0)return TOPICS[ts[i].id]}return TOPICS[ts[ts.length-1].id]}
 function parseAns(s){s=s.trim().replace(/,/g,'').replace(/−/g,'-').replace(/\s+/g,' ');let m;
  if((m=s.match(/^(-?)(\d+) (\d+)\/(\d+)$/)))return (m[1]?-1:1)*(+m[2]+m[3]/m[4]);
  if((m=s.match(/^(-?\d*\.?\d+)\/(-?\d*\.?\d+)$/)))return +m[2]===0?NaN:m[1]/m[2];
@@ -95,10 +150,10 @@ function Practice(pid,tid,cls){
  function draw(){const q=st.q,lv=level(pid,st.t.id);
   const ans=q.type==='choice'?`<div class="opts">${q.options.map(o=>`<button class="opt" data-v="${esc(o)}">${o}</button>`).join('')}</div>`:
    `<div class="disp" id="disp">${st.input?esc(st.input):'<span class="muted">Your answer</span>'}</div><div class="pad">${['7','8','9','⌫','4','5','6','/','1','2','3','−','0','.'].map(k=>`<button data-k="${k}"${k==='⌫'?' class="del"':''}>${k}</button>`).join('')}<button class="check" data-k="ok">Check ✓</button></div>`;
-  view(`<header class="bar"><button class="icon" onclick="back()" aria-label="Stop">✕</button><div class="dots">${dots()}</div><span class="lv" title="Difficulty">L${lv}</span></header>
+  view(`<header class="bar"><button class="icon" onclick="back()" aria-label="Stop">✕</button><div class="dots">${dots()}</div><button class="icon spk" id="spk" aria-label="Read aloud">🔊</button></header>
   ${tid?'':`<p class="stage">${st.t.i} ${st.t.n}</p>`}
   <div class="qbox">${q.q}</div><div id="fb"></div>${ans}<button class="btn ghost hintb" id="hint">💡 Hint</button>`);
-  $('#hint').onclick=()=>feedback('hint');
+  $('#hint').onclick=()=>feedback('hint');$('#spk').onclick=()=>speak(q.q);if(S.read!==false&&st.t.cls<=3)setTimeout(()=>speak(q.q),250);
   if(q.type==='choice')document.querySelectorAll('.opt').forEach(b=>b.onclick=()=>{if(st.done)return;check(b.dataset.v,b)});
   else document.querySelector('.pad').onclick=e=>{const b=e.target.closest('button');if(b)key(b.dataset.k)}}
  function key(k){if(st.done){if(k==='ok')advance();return}
@@ -157,8 +212,10 @@ function Parent(){
   <div class="row"><button class="btn ghost" onclick="go(EditProfile,'${p.id}')">Edit</button><button class="btn ghost" onclick="resetKid('${p.id}')">Reset progress</button><button class="btn ghost danger" onclick="delKid('${p.id}')">Delete</button></div></div>`}).join('');
  view(`${bar('Parent dashboard',{right:`<button class="icon" onclick="home()" aria-label="Home">⌂</button>`})}${kids||'<p class="center muted">No children added yet.</p>'}
  <div class="card"><h2>Settings</h2><label>Daily goal (questions per child)</label><div class="chips" id="goal">${[10,20,30,40].map(g=>`<button class="${g===S.goal?'on':''}" data-v="${g}">${g}</button>`).join('')}</div>
+ <label>Read lessons and questions aloud</label><div class="chips" id="rdl"><button class="${S.read!==false?'on':''}" data-v="1">On</button><button class="${S.read===false?'on':''}" data-v="0">Off</button></div>
  <button class="btn ghost" onclick="S.pin=null;save();replace(ParentGate)">Change PIN</button>
- <h2 style="margin-top:18px">Curriculum map</h2><p class="muted small">Class 1–6: Cambridge Primary Stages 1–6 · Class 7–9: Cambridge Lower Secondary · Class 10–11: Cambridge IGCSE · Class 12: Cambridge International AS Level. ${Object.keys(TOPICS).length} topics, each with a lesson, worked examples and unlimited practice that gets harder as your child improves (L1 → L3).</p></div>`);
+ <h2 style="margin-top:18px">Curriculum map</h2><p class="muted small">Class 1–6: Cambridge Primary Stages 1–6 · Class 7–9: Cambridge Lower Secondary · Class 10–11: Cambridge IGCSE · Class 12: Cambridge International AS Level. ${Object.keys(TOPICS).length} topics, each with an illustrated lesson, step-by-step examples, guided tries and unlimited practice that gets harder as your child improves (L1 → L3).</p></div>`);
+ $('#rdl').onclick=e=>{const b=e.target.closest('button');if(!b)return;S.read=b.dataset.v==='1';save();Parent()};
  $('#goal').onclick=e=>{const b=e.target.closest('button');if(!b)return;S.goal=+b.dataset.v;save();Parent()}}
 function confirmBox(msg,yes){const d=document.createElement('div');d.className='modal';d.innerHTML=`<div class="card center"><p>${msg}</p><div class="row"><button class="btn ghost" id="mn">Cancel</button><button class="btn danger" id="my">Yes</button></div></div>`;document.body.appendChild(d);d.querySelector('#mn').onclick=()=>d.remove();d.querySelector('#my').onclick=()=>{d.remove();yes()}}
 function resetKid(id){confirmBox(`Clear all progress for ${esc(prof(id).name)}?`,()=>{delete S.prog[id];delete S.days[id];save();Parent()})}
