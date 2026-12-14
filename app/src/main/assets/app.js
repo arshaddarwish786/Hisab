@@ -80,6 +80,7 @@ function Child(pid,cls){const p=prof(pid);if(!p)return home();cls=cls||p.cls;con
  <div class="goal"><div class="ring" style="--p:${pct}"><span>${n}</span></div><div><b>${n>=S.goal?'Daily goal done! 🎉':`Today: ${n} of ${S.goal} questions`}</b><small>${st?`🔥 ${st}-day streak`:'Practise today to start a streak'}</small></div></div>
  <div class="chips scroll" id="cl">${Array.from({length:12},(_,i)=>`<button class="${i+1===cls?'on':''}" onclick="replace(Child,'${pid}',${i+1})">Class ${i+1}</button>`).join('')}</div>
  <p class="stage">${C.stage}</p>
+ <button class="btn go wide" onclick="go(ProHome,'${pid}')">🥋 Pro Path — master the fundamentals</button>
  <button class="btn mix wide" onclick="go(Practice,'${pid}',null,${cls})">⚡ Daily mix — Class ${cls}</button>${list}`);
  const on=document.querySelector('#cl .on');if(on)on.scrollIntoView({inline:'center',block:'nearest'})}
 
@@ -205,6 +206,7 @@ function Parent(){
   const wd=['S','M','T','W','T','F','S'];
   return `<div class="card kidcard"><div class="kh"><span class="av sm">${p.av}</span><div><b>${esc(p.name)}</b><small>Class ${p.cls} · ${CURRICULUM[p.cls].stage}</small></div></div>
   <div class="tiles"><div><b>${att}</b><small>questions</small></div><div><b>${att?Math.round(cor/att*100):0}%</b><small>right first time</small></div><div><b>${mins(time)}</b><small>practising</small></div><div><b>${streak(p.id)}🔥</b><small>day streak</small></div></div>
+  <p class="muted">🥋 Pro Path: ${proCount(p.id)} of ${PRO.length} fundamentals mastered</p>
   <h4>Last 7 days</h4><div class="week">${week.map(([k,v])=>`<div><i style="height:${Math.round(v/mx*100)}%" class="${v>=S.goal?'met':''}"></i><small>${wd[new Date(k+'T12:00').getDay()]}</small><em>${v||''}</em></div>`).join('')}</div>
   <h4>⚠️ Needs practice</h4>${weak.length?weak.map(id=>`<span class="tag bad">C${TOPICS[id].cls} ${TOPICS[id].n} · ${Math.round(acc(pr[id].rec)*100)}%</span>`).join(''):'<p class="muted">Nothing flagged yet (needs at least 5 questions on a topic).</p>'}
   <h4>⭐ Mastered</h4>${strong.length?strong.map(id=>`<span class="tag good">C${TOPICS[id].cls} ${TOPICS[id].n}</span>`).join(''):'<p class="muted">No 3-star topics yet.</p>'}
@@ -218,7 +220,7 @@ function Parent(){
  $('#rdl').onclick=e=>{const b=e.target.closest('button');if(!b)return;S.read=b.dataset.v==='1';save();Parent()};
  $('#goal').onclick=e=>{const b=e.target.closest('button');if(!b)return;S.goal=+b.dataset.v;save();Parent()}}
 function confirmBox(msg,yes){const d=document.createElement('div');d.className='modal';d.innerHTML=`<div class="card center"><p>${msg}</p><div class="row"><button class="btn ghost" id="mn">Cancel</button><button class="btn danger" id="my">Yes</button></div></div>`;document.body.appendChild(d);d.querySelector('#mn').onclick=()=>d.remove();d.querySelector('#my').onclick=()=>{d.remove();yes()}}
-function resetKid(id){confirmBox(`Clear all progress for ${esc(prof(id).name)}?`,()=>{delete S.prog[id];delete S.days[id];save();Parent()})}
-function delKid(id){confirmBox(`Delete ${esc(prof(id).name)}'s profile and progress?`,()=>{S.profiles=S.profiles.filter(p=>p.id!==id);delete S.prog[id];delete S.days[id];save();Parent()})}
+function resetKid(id){confirmBox(`Clear all progress for ${esc(prof(id).name)}?`,()=>{delete S.prog[id];delete S.days[id];if(S.pro)delete S.pro[id];save();Parent()})}
+function delKid(id){confirmBox(`Delete ${esc(prof(id).name)}'s profile and progress?`,()=>{S.profiles=S.profiles.filter(p=>p.id!==id);delete S.prog[id];delete S.days[id];if(S.pro)delete S.pro[id];save();Parent()})}
 
 home();
